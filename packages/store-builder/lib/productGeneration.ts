@@ -1,5 +1,5 @@
 import type { ProductColorFamily } from "../types/productColor";
-import { createProductCombinationKey } from "../context/CreateStoreContext";
+import { createProductCombinationKey } from "./productCombinationKey";
 import type { ProductSelectionsDraft } from "../context/CreateStoreContext.types";
 import { getDecorationProfileIdForProductCategory } from "./decorationProfiles";
 import type { GeneratedSuggestion, ProductOption, ProductSuggestionSection } from "../types/productStep";

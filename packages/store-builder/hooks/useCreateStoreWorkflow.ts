@@ -6,6 +6,7 @@ import type { ProductSelectionsDraft } from "../context/CreateStoreContext.types
 import type { FinalizeStoreResult } from "../types/backend";
 import { useStoreBuilderAdapter } from "../context/StoreBuilderAdapterContext";
 import { StoreAddressError } from "../lib/storeAddressError";
+import { buildArtworkSnapshots } from "../lib/artworkSnapshots";
 
 function normalizeOptionalText(value: string): string | undefined {
   const normalizedValue = value.trim();
@@ -67,7 +68,6 @@ export function useCreateStoreWorkflow({ draftId, onDraftIdChange, onExit, onCom
     primaryColor,
     secondaryColor,
     storeDraft,
-    artworkSvgsByTemplateId,
     updateStoreDraft,
     loadStoreDraft,
     resetStoreDraft,
@@ -168,25 +168,6 @@ export function useCreateStoreWorkflow({ draftId, onDraftIdChange, onExit, onCom
     return uploadedArtworks;
   }
 
-  function buildArtworkSnapshots(productSelections: ReturnType<typeof buildProductSelections>) {
-    const usedArtworkTemplateIds = [...new Set(productSelections.map((selection) => selection.artworkTemplateId))];
-
-    return usedArtworkTemplateIds.flatMap((artworkTemplateId) => {
-      const svg = artworkSvgsByTemplateId[artworkTemplateId];
-
-      if (!svg) {
-        return [];
-      }
-
-      return [
-        {
-          artworkTemplateId,
-          svg,
-        },
-      ];
-    });
-  }
-
   async function saveAndExit(): Promise<void> {
     if (isSaving) {
       return;
@@ -245,11 +226,21 @@ export function useCreateStoreWorkflow({ draftId, onDraftIdChange, onExit, onCom
       return;
     }
 
-    const artworkSnapshots = buildArtworkSnapshots(productSelections);
-
     setIsFinalizing(true);
 
     try {
+      const savedStore = await adapter.loadDraft(storeId);
+
+      if (!savedStore) {
+        throw new Error("This draft could not be found or you do not have access to it.");
+      }
+
+      const artworkSnapshots = buildArtworkSnapshots(
+        productSelections.map((selection) => selection.artworkTemplateId),
+        storeDraft,
+        savedStore,
+      );
+
       const result = await adapter.finalizeStore({
         storeId,
         artworkSnapshots,

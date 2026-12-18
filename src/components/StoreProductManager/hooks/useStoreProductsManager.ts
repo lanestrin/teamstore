@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { createProductCombinationKey } from "../../../../packages/store-builder/context/CreateStoreContext";
+import { createProductCombinationKey } from "../../../../packages/store-builder/lib/productCombinationKey";
 import {
   createDefaultProductArtworkPlacement,
   type ProductArtworkPlacement,

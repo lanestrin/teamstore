@@ -11,7 +11,7 @@ import { HowItWorksPage } from "../features/how-it-works/HowItWorksPage";
 import ProductDetailsPage from "../features/products/ProductDetailsPage";
 import StorePage from "../features/stores/StorePage";
 import StoresPage from "../features/stores/StoresPage";
-import TeamStoreCreateStoreLayout from "../integrations/store-builder/TeamStoreCreateStoreLayout";
+import LazyCreateStoreLayout from "../integrations/store-builder/LazyCreateStoreLayout";
 import MainLayout from "./layouts/MainLayout";
 import RootLayout from "./layouts/RootLayout";
 import StoreManagementPage from "../features/store-management/StoreManagementPage";
@@ -177,7 +177,7 @@ export const router = createBrowserRouter([
         path: "create-store",
         element: (
           <ProtectedRoute>
-            <TeamStoreCreateStoreLayout />
+            <LazyCreateStoreLayout />
           </ProtectedRoute>
         ),
       },
