@@ -20,13 +20,50 @@ export function getImageContentType(bytes: Uint8Array): string {
   if (pngSignature.every((byte, index) => bytes[index] === byte)) return "image/png";
   if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
 
-  // This identifies the format only. SVG displayed inline is sanitized separately.
   const prefix = new TextDecoder().decode(bytes.slice(0, 4096));
   if (/^\s*(?:<\?xml[^?]*\?>\s*)?(?:<!--(?:[^-]|-(?!->))*-->\s*)*<svg(?:\s|>)/i.test(prefix)) {
+    assertSafeSvg(new TextDecoder().decode(bytes));
     return "image/svg+xml";
   }
 
   throw new ConvexError("Upload a PNG, JPG, or SVG image.");
+}
+
+// Stored SVGs can be opened directly from their storage URL, where no client-side
+// sanitizer runs. The Convex runtime has no DOM for DOMPurify, so reject active
+// content and external references instead of rewriting the file.
+const UNSAFE_SVG_PATTERNS = [
+  /<\s*script\b/,
+  /<\s*foreignobject\b/,
+  /<\s*(?:iframe|embed|object)\b/,
+  /<!\s*(?:doctype|entity)\b/,
+  /\son[a-z]+\s*=/,
+  /javascript:|vbscript:|data:text\/html/,
+  /(?:href|src)\s*=\s*["']?\s*(?:https?:|\/\/)/,
+  /url\(\s*["']?\s*(?:https?:|\/\/)/,
+  /@import\b/,
+];
+
+function codePointToString(codePoint: number): string {
+  return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : "";
+}
+
+function decodeCharacterReferences(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => codePointToString(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);?/g, (_, decimal: string) => codePointToString(Number.parseInt(decimal, 10)));
+}
+
+/** Rejects SVG files that could run script or load external content when opened directly. */
+export function assertSafeSvg(svg: string): void {
+  // Normalize entity-encoded and whitespace-split tricks such as "java&#9;script:".
+  const normalized = decodeCharacterReferences(svg).toLowerCase();
+  const compact = normalized.replace(/[\s\p{Cc}]+/gu, "");
+
+  const unsafe = UNSAFE_SVG_PATTERNS.some((pattern) => pattern.test(normalized)) || /javascript:|vbscript:/.test(compact);
+  if (unsafe) {
+    throw new ConvexError("This SVG contains scripts or external links. Export it as a plain SVG, PNG, or JPG.");
+  }
 }
 
 function storageIds(store: Doc<"stores"> | null): Set<Id<"_storage">> {
