@@ -408,10 +408,15 @@ export const finalizeStore = mutation({
       throw new ConvexError("A required items deadline is required when the store has required products.");
     }
 
-    const artworkSnapshots = args.artworkSnapshots.map((snapshot) => ({
-      artworkTemplateId: snapshot.artworkTemplateId.trim(),
-      svg: snapshot.svg,
-    }));
+    // Only artwork used by a persisted product selection is ever rendered. Dropping the rest
+    // keeps client-supplied SVG bounded by the store's own products.
+    const usedArtworkIds = new Set(productSelections.map((selection) => selection.artworkTemplateId));
+    const artworkSnapshots = args.artworkSnapshots
+      .map((snapshot) => ({
+        artworkTemplateId: snapshot.artworkTemplateId.trim(),
+        svg: snapshot.svg,
+      }))
+      .filter((snapshot) => !snapshot.artworkTemplateId || usedArtworkIds.has(snapshot.artworkTemplateId));
 
     const seenArtworkIds = new Set<string>();
 

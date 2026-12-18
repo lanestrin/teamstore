@@ -7,7 +7,14 @@ import * as storeUploads from "../convex/storeUploads";
 import * as storeDrafts from "../convex/storeDrafts";
 import * as productVariants from "../convex/productVariants";
 import { generateResetCode } from "../convex/lib/resetCode";
-import { MAX_FILE_BYTES, MAX_UPLOADS_PER_HOUR, MAX_USER_FILES, UNUSED_FILE_TTL } from "../convex/lib/storeFiles";
+import {
+  assertSafeSvg,
+  getImageContentType,
+  MAX_FILE_BYTES,
+  MAX_UPLOADS_PER_HOUR,
+  MAX_USER_FILES,
+  UNUSED_FILE_TTL,
+} from "../convex/lib/storeFiles";
 import type { Id } from "../convex/_generated/dataModel";
 
 const { api, internal, createTest } = defineTestApp({ schema }).defineModules({ storeUploads, storeDrafts, productVariants });
@@ -163,6 +170,40 @@ describe("file upload boundaries and lifecycle", () => {
     ).rejects.toThrow("PNG, JPG, or SVG");
     const storageId = await signedIn.action(api.storeUploads.uploadFile, { bytes: png });
     expect(await t.run(async (ctx) => (await ctx.storage.get(storageId))?.type)).toBe("image/png");
+  });
+
+  it("accepts plain SVG artwork, including internal references and styles", () => {
+    const svg = `<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <style>.a{fill:url(#grad)}</style><defs><linearGradient id="grad"/></defs>
+      <use xlink:href="#shape"/><image href="data:image/png;base64,iVBORw0KGgo="/><path class="a" d="M0 0L10 10"/></svg>`;
+    expect(() => assertSafeSvg(svg)).not.toThrow();
+    expect(getImageContentType(new TextEncoder().encode(svg))).toBe("image/svg+xml");
+  });
+
+  it.each([
+    ["script tag", "<svg><script>alert(1)</script></svg>"],
+    ["event handler", '<svg><rect onload="alert(1)"/></svg>'],
+    ["event handler after newline", "<svg><rect\nonclick='alert(1)'/></svg>"],
+    ["javascript link", '<svg><a href="javascript:alert(1)"><text>x</text></a></svg>'],
+    ["entity-encoded javascript", '<svg><a href="jav&#x61;script:alert(1)"/></svg>'],
+    ["whitespace-split javascript", '<svg><a href="java&#9;script:alert(1)"/></svg>'],
+    ["foreignObject", "<svg><foreignObject><div>x</div></foreignObject></svg>"],
+    ["external link", '<svg><a xlink:href="https://phish.example/login"><text>x</text></a></svg>'],
+    ["protocol-relative image", '<svg><image href="//tracker.example/p.png"/></svg>'],
+    ["external CSS url", "<svg><style>rect{fill:url(https://tracker.example/x)}</style></svg>"],
+    ["CSS import", "<svg><style>@import 'x.css';</style></svg>"],
+    ["HTML data URL", '<svg><image href="data:text/html,<script>alert(1)</script>"/></svg>'],
+    ["entity declaration", '<svg><!ENTITY x "y"></svg>'],
+  ])("rejects SVG with %s", (_, svg) => {
+    expect(() => assertSafeSvg(svg)).toThrow("scripts or external links");
+  });
+
+  it("rejects unsafe SVG uploads before storing anything", async () => {
+    const t = createTest();
+    const { signedIn } = await user(t);
+    const bytes = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').buffer;
+    await expect(signedIn.action(api.storeUploads.uploadFile, { bytes })).rejects.toThrow("scripts or external links");
+    expect(await t.run((ctx) => ctx.db.query("storeFiles").collect())).toHaveLength(0);
   });
 
   it("enforces per-user hourly rate limits and resets the window", async () => {

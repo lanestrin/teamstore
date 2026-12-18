@@ -192,6 +192,19 @@ describe("store address conflicts", () => {
     });
   });
 
+  it("stores only artwork snapshots used by the store's persisted products", async () => {
+    const t = createTest();
+    const { ownerId } = await setup(t);
+    const { storeId } = await createReadyDraft(t, ownerId);
+    const signedIn = t.withIdentity({ subject: `${ownerId}|session` });
+    await signedIn.mutation(api.storeDrafts.saveOrganizationStep, { ...organizationInput, storeId, organizationSlug: "team-2" });
+    const unused = Array.from({ length: 50 }, (_, index) => ({ artworkTemplateId: `unused-${index}`, svg: "<svg></svg>" }));
+
+    await signedIn.mutation(api.stores.finalizeStore, { storeId, artworkSnapshots: [...artworkSnapshots, ...unused] });
+
+    expect((await t.run((ctx) => ctx.db.get(storeId)))?.artworkSnapshots).toEqual(artworkSnapshots);
+  });
+
   it("rechecks at publication if another organization claims a previously available URL", async () => {
     const t = createTest();
     const { ownerId, otherId } = await setup(t);
