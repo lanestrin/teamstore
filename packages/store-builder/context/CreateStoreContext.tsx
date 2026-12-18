@@ -7,6 +7,7 @@ import { ART_TEMPLATE_LIST } from "../assets/art-templates";
 import type { ProductColorFamily } from "../types/productColor";
 import useFileDataUrl from "../hooks/useFileDataUrl";
 import { createCustomizedSvg, applySavedArtworkAdjustments } from "../lib/artworkSvg";
+import { createProductCombinationKey } from "../lib/productCombinationKey";
 
 import type {
   ArtworkTemplateDraft,
@@ -22,10 +23,6 @@ import type {
 const DEFAULT_PRIMARY_COLOR = "#111827";
 const DEFAULT_SECONDARY_COLOR = "#DC2626";
 const DEFAULT_PRODUCT_GENERATION_SEED = 1;
-
-export function createProductCombinationKey(productId: string, colorKey: string, artworkTemplateId: string): string {
-  return [productId.trim(), colorKey.trim(), artworkTemplateId.trim()].map((value) => encodeURIComponent(value)).join("__");
-}
 
 export function classifyHexColorFamily(hexColor: string): ProductColorFamily {
   const normalized = hexColor.trim().replace("#", "");

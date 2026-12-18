@@ -207,6 +207,7 @@ export default function OrganizationStep({ onDraftIdChange }: OrganizationStepPr
 
     updateStoreDraft({
       logoFile: file,
+      logoStorageId: null,
     });
 
     return true;
